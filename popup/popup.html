@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fa" dir="rtl">
+<html lang="fa" dir="rtl" data-theme="dark">
 
 <head>
   <meta charset="UTF-8" />
@@ -9,108 +9,178 @@
 
 <body>
   <div class="popup-container">
-    <header class="popup-header">
-      <h1>تعویض فونت</h1>
-      <label class="switch" title="فعال‌سازی سراسری">
-        <input type="checkbox" id="globalToggle" />
-        <span class="slider"></span>
-      </label>
-    </header>
+    <nav class="tabs-nav" role="tablist" aria-label="بخش‌های افزونه">
+      <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="font">فونت</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="rtl">راست‌چین</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="date">تاریخ شمسی</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="excluded">استثناها</button>
+    </nav>
 
-    <section class="section">
-      <label for="fontSelect" class="field-label">فونت گوگل</label>
-      <select id="fontSelect"></select>
-    </section>
-
-    <section class="section">
-      <label for="weightSelect" class="field-label">وزن فونت</label>
-      <select id="weightSelect">
-        <option value="300">سبک (300)</option>
-        <option value="400" selected>معمولی (400)</option>
-        <option value="500">متوسط (500)</option>
-        <option value="700">ضخیم (700)</option>
-      </select>
-    </section>
-
-    <section class="section">
-      <label class="field-label">دامنه اعمال فونت</label>
-      <div class="radio-group">
-        <label><input type="radio" name="scope" value="all" /> همه سایت‌ها</label>
-        <label><input type="radio" name="scope" value="rtl" /> فقط سایت‌های راست‌چین (RTL)</label>
-        <label><input type="radio" name="scope" value="custom" /> فقط سایت‌های سفارشی</label>
-        <label><input type="radio" name="scope" value="off" /> غیرفعال</label>
-      </div>
-    </section>
-
-    <section class="section custom-sites-section" id="customSitesSection">
-      <label for="customSiteInput" class="field-label">افزودن دامنه سفارشی (فونت)</label>
-      <div class="input-row">
-        <input type="text" id="customSiteInput" placeholder="example.com" />
-        <button id="addSiteBtn">افزودن</button>
-      </div>
-      <ul id="customSitesList" class="site-list"></ul>
-    </section>
-
-    <section class="section current-site-section">
-      <div class="current-site-row">
-        <span id="currentSiteLabel">example.com</span>
-        <label class="switch" title="فعال‌سازی فونت فقط برای این سایت">
-          <input type="checkbox" id="currentSiteToggle" />
+    <!-- تب ۱: تعویض فونت -->
+    <div class="tab-panel active" id="tab-font" role="tabpanel">
+      <header class="popup-header">
+        <h1>تعویض فونت</h1>
+        <label class="switch" title="فعال‌سازی سراسری">
+          <input type="checkbox" id="globalToggle" />
           <span class="slider"></span>
         </label>
-      </div>
-      <p class="hint">می‌توانید مستقل از تنظیمات بالا، فقط برای همین سایت فونت را روشن/خاموش کنید.</p>
-    </section>
+      </header>
 
-    <hr class="divider" />
+      <section class="section">
+        <label for="fontSelect" class="field-label">فونت گوگل</label>
+        <select id="fontSelect"></select>
+      </section>
 
-    <section class="section">
-      <label class="field-label">غیرفعال‌سازی روی آدرس‌های خاص</label>
+      <section class="section">
+        <label for="weightSelect" class="field-label">وزن فونت</label>
+        <select id="weightSelect">
+          <option value="300">سبک (300)</option>
+          <option value="400" selected>معمولی (400)</option>
+          <option value="500">متوسط (500)</option>
+          <option value="700">ضخیم (700)</option>
+        </select>
+      </section>
+
+      <section class="section">
+        <label class="field-label">دامنه اعمال فونت</label>
+        <div class="radio-group">
+          <label><input type="radio" name="scope" value="all" /> همه سایت‌ها</label>
+          <label><input type="radio" name="scope" value="rtl" /> فقط سایت‌های راست‌چین (RTL)</label>
+          <label><input type="radio" name="scope" value="custom" /> فقط سایت‌های سفارشی</label>
+          <label><input type="radio" name="scope" value="off" /> غیرفعال</label>
+        </div>
+      </section>
+
+      <section class="section custom-sites-section" id="customSitesSection">
+        <label for="customSiteInput" class="field-label">افزودن دامنه سفارشی (فونت)</label>
+        <div class="input-row">
+          <input type="text" id="customSiteInput" placeholder="example.com" />
+          <button id="addSiteBtn">افزودن</button>
+        </div>
+        <ul id="customSitesList" class="site-list"></ul>
+      </section>
+
+      <section class="section current-site-section">
+        <div class="current-site-row">
+          <span id="currentSiteLabel">example.com</span>
+          <label class="switch" title="فعال‌سازی فونت فقط برای این سایت">
+            <input type="checkbox" id="currentSiteToggle" />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <p class="hint">می‌توانید مستقل از تنظیمات بالا، فقط برای همین سایت فونت را روشن/خاموش کنید.</p>
+      </section>
+    </div>
+
+    <!-- تب ۲: اجبار جهت راست‌به‌چپ (RTL) -->
+    <div class="tab-panel" id="tab-rtl" role="tabpanel" hidden>
+      <header class="popup-header">
+        <h1>اجبار جهت راست‌به‌چپ (RTL)</h1>
+      </header>
+      <p class="hint">این قابلیت کاملاً مستقل از تنظیمات فونت است و فقط جهت نمایش صفحه را تغییر می‌دهد.</p>
+
+      <section class="section">
+        <label class="field-label">دامنه اعمال RTL</label>
+        <div class="radio-group">
+          <label><input type="radio" name="rtlScope" value="all" /> همه سایت‌ها</label>
+          <label><input type="radio" name="rtlScope" value="custom" /> فقط سایت‌های سفارشی</label>
+          <label><input type="radio" name="rtlScope" value="off" /> غیرفعال</label>
+        </div>
+      </section>
+
+      <section class="section custom-sites-section" id="rtlCustomSitesSection">
+        <label for="rtlCustomSiteInput" class="field-label">افزودن دامنه سفارشی (RTL)</label>
+        <div class="input-row">
+          <input type="text" id="rtlCustomSiteInput" placeholder="example.com" />
+          <button id="rtlAddSiteBtn">افزودن</button>
+        </div>
+        <ul id="rtlCustomSitesList" class="site-list"></ul>
+      </section>
+
+      <section class="section current-site-section">
+        <div class="current-site-row">
+          <span id="rtlCurrentSiteLabel">example.com</span>
+          <label class="switch" title="فعال‌سازی RTL فقط برای این سایت">
+            <input type="checkbox" id="rtlCurrentSiteToggle" />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <p class="hint">می‌توانید مستقل از تنظیمات بالا، فقط برای همین سایت جهت RTL را روشن/خاموش کنید.</p>
+      </section>
+    </div>
+
+    <!-- تب ۳: تبدیل خودکار تاریخ میلادی به شمسی -->
+    <div class="tab-panel" id="tab-date" role="tabpanel" hidden>
+      <header class="popup-header">
+        <h1>تبدیل خودکار تاریخ</h1>
+      </header>
+      <p class="hint">تاریخ‌های میلادی (مثل 2026/11/11، 2026-11-11، 26-11-11 یا Nov 11, 2026) به‌صورت خودکار به شمسی تبدیل می‌شوند.</p>
+
+      <section class="section">
+        <label class="field-label">دامنه اعمال تبدیل تاریخ</label>
+        <div class="radio-group">
+          <label><input type="radio" name="dateScope" value="all" /> همه سایت‌ها</label>
+          <label><input type="radio" name="dateScope" value="custom" /> فقط سایت‌های سفارشی</label>
+          <label><input type="radio" name="dateScope" value="off" /> غیرفعال</label>
+        </div>
+      </section>
+
+      <section class="section custom-sites-section" id="dateCustomSitesSection">
+        <label for="dateCustomSiteInput" class="field-label">افزودن دامنه سفارشی (تاریخ)</label>
+        <div class="input-row">
+          <input type="text" id="dateCustomSiteInput" placeholder="example.com" />
+          <button id="dateAddSiteBtn">افزودن</button>
+        </div>
+        <ul id="dateCustomSitesList" class="site-list"></ul>
+      </section>
+
+      <section class="section">
+        <label for="dateFormatSelect" class="field-label">فرمت نمایش تاریخ شمسی</label>
+        <select id="dateFormatSelect">
+          <option value="YYYY/MM/DD">۱۴۰۵/۰۸/۲۰ (YYYY/MM/DD)</option>
+          <option value="YYYY-MM-DD">۱۴۰۵-۰۸-۲۰ (YYYY-MM-DD)</option>
+          <option value="named">۲۰ آبان ۱۴۰۵ (حروفی)</option>
+        </select>
+      </section>
+
+      <section class="section">
+        <label class="field-label">نوع ارقام</label>
+        <div class="radio-group horizontal">
+          <label><input type="radio" name="dateDigits" value="fa" /> فارسی (۱۴۰۵)</label>
+          <label><input type="radio" name="dateDigits" value="en" /> انگلیسی (1405)</label>
+        </div>
+      </section>
+
+      <section class="section current-site-section">
+        <div class="current-site-row">
+          <span id="dateCurrentSiteLabel">example.com</span>
+          <label class="switch" title="فعال‌سازی تبدیل تاریخ فقط برای این سایت">
+            <input type="checkbox" id="dateCurrentSiteToggle" />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <p class="hint">می‌توانید مستقل از تنظیمات بالا، فقط برای همین سایت تبدیل تاریخ را روشن/خاموش کنید.</p>
+      </section>
+    </div>
+
+    <!-- تب ۴: مسیرهای مستثنا -->
+    <div class="tab-panel" id="tab-excluded" role="tabpanel" hidden>
+      <header class="popup-header">
+        <h1>مسیرهای مستثنا</h1>
+      </header>
       <p class="hint">
-        مثال: google.com/maps فقط همان مسیر را مستثنا می‌کند، نه کل google.com
+        آدرس‌هایی که فونت، RTL و تبدیل تاریخ روی آن‌ها هرگز اعمال نمی‌شود. مثال: google.com/maps
       </p>
-      <div class="input-row">
-        <input type="text" id="excludedPathInput" placeholder="google.com/maps" />
-        <button id="excludedPathAddBtn">افزودن</button>
-      </div>
-      <ul id="excludedPathsList" class="site-list"></ul>
-    </section>
 
-    <hr class="divider" />
-
-    <header class="popup-header">
-      <h1>اجبار جهت راست‌به‌چپ (RTL)</h1>
-    </header>
-    <p class="hint">این قابلیت کاملاً مستقل از تنظیمات فونت است و فقط جهت نمایش صفحه را تغییر می‌دهد.</p>
-
-    <section class="section">
-      <label class="field-label">دامنه اعمال RTL</label>
-      <div class="radio-group">
-        <label><input type="radio" name="rtlScope" value="all" /> همه سایت‌ها</label>
-        <label><input type="radio" name="rtlScope" value="custom" /> فقط سایت‌های سفارشی</label>
-        <label><input type="radio" name="rtlScope" value="off" /> غیرفعال</label>
-      </div>
-    </section>
-
-    <section class="section custom-sites-section" id="rtlCustomSitesSection">
-      <label for="rtlCustomSiteInput" class="field-label">افزودن دامنه سفارشی (RTL)</label>
-      <div class="input-row">
-        <input type="text" id="rtlCustomSiteInput" placeholder="example.com" />
-        <button id="rtlAddSiteBtn">افزودن</button>
-      </div>
-      <ul id="rtlCustomSitesList" class="site-list"></ul>
-    </section>
-
-    <section class="section current-site-section">
-      <div class="current-site-row">
-        <span id="rtlCurrentSiteLabel">example.com</span>
-        <label class="switch" title="فعال‌سازی RTL فقط برای این سایت">
-          <input type="checkbox" id="rtlCurrentSiteToggle" />
-          <span class="slider"></span>
-        </label>
-      </div>
-      <p class="hint">می‌توانید مستقل از تنظیمات بالا، فقط برای همین سایت جهت RTL را روشن/خاموش کنید.</p>
-    </section>
+      <section class="section">
+        <label for="excludedPathInput" class="field-label">افزودن مسیر مستثنا</label>
+        <div class="input-row">
+          <input type="text" id="excludedPathInput" placeholder="google.com/maps" />
+          <button id="excludedPathAddBtn">افزودن</button>
+        </div>
+        <ul id="excludedPathsList" class="site-list"></ul>
+      </section>
+    </div>
 
     <footer class="popup-footer">
       <a href="../options/options.html" target="_blank">تنظیمات پیشرفته</a>
@@ -119,6 +189,7 @@
   </div>
   <script src="../lib/settings-repository.js"></script>
   <script src="../lib/theme-manager.js"></script>
+  <script src="../lib/url-pattern-matcher.js"></script>
   <script src="fonts-catalog.js"></script>
   <script src="popup.js"></script>
 </body>

@@ -12,76 +12,159 @@
   <main class="options-container">
     <h1>تنظیمات پیشرفته Font Changer</h1>
 
-    <section class="card">
-      <h2>ظاهر افزونه</h2>
-      <p>قالب نمایش پنجره افزونه (پاپ‌آپ و همین صفحه تنظیمات) را مشخص می‌کند. پیش‌فرض: تاریک.</p>
-      <div class="radio-group">
-        <label><input type="radio" name="theme" value="dark" /> تاریک</label>
-        <label><input type="radio" name="theme" value="light" /> روشن</label>
-      </div>
-    </section>
+    <nav class="tabs-nav" role="tablist" aria-label="دسته‌بندی تنظیمات">
+      <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="font">فونت</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="rtl">راست‌چین (RTL)</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="date">تبدیل تاریخ</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="excluded">استثناها</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="general">عمومی و ظاهر</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="about">درباره من</button>
+    </nav>
 
-    <section class="card">
-      <h2>سایت‌های سفارشی (فونت)</h2>
-      <p>لیست دامنه‌هایی که در حالت «فقط سایت‌های سفارشی» فونت روی آن‌ها اعمال می‌شود.</p>
-      <div class="input-row">
-        <input type="text" id="siteInput" placeholder="مثلاً: digikala.com" />
-        <button id="addBtn">افزودن</button>
-      </div>
-      <table id="sitesTable">
-        <thead>
-          <tr>
-            <th>دامنه</th>
-            <th>حذف</th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-    </section>
+    <!-- تب ۱: فونت -->
+    <div class="tab-panel active" id="tab-font" role="tabpanel">
+      <section class="card">
+        <h2>سایت‌های سفارشی (فونت)</h2>
+        <p>لیست دامنه‌هایی که در حالت «فقط سایت‌های سفارشی» فونت روی آن‌ها اعمال می‌شود.</p>
+        <div class="input-row">
+          <input type="text" id="siteInput" placeholder="مثلاً: digikala.com" />
+          <button id="addBtn">افزودن</button>
+        </div>
+        <table id="sitesTable">
+          <thead>
+            <tr>
+              <th>دامنه</th>
+              <th>حذف</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </section>
+    </div>
 
-    <section class="card">
-      <h2>سایت‌های سفارشی (اجبار RTL)</h2>
-      <p>لیست دامنه‌هایی که در حالت «فقط سایت‌های سفارشی» جهت آن‌ها به RTL تغییر می‌کند. این تنظیم کاملاً مستقل از
-        تنظیمات فونت است.</p>
-      <div class="input-row">
-        <input type="text" id="rtlSiteInput" placeholder="مثلاً: example.com" />
-        <button id="rtlAddBtn">افزودن</button>
-      </div>
-      <table id="rtlSitesTable">
-        <thead>
-          <tr>
-            <th>دامنه</th>
-            <th>حذف</th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-    </section>
+    <!-- تب ۲: راست‌چین -->
+    <div class="tab-panel" id="tab-rtl" role="tabpanel" hidden>
+      <section class="card">
+        <h2>سایت‌های سفارشی (اجبار RTL)</h2>
+        <p>لیست دامنه‌هایی که در حالت «فقط سایت‌های سفارشی» جهت آن‌ها به RTL تغییر می‌کند. این تنظیم کاملاً مستقل از
+          تنظیمات فونت است.</p>
+        <div class="input-row">
+          <input type="text" id="rtlSiteInput" placeholder="مثلاً: example.com" />
+          <button id="rtlAddBtn">افزودن</button>
+        </div>
+        <table id="rtlSitesTable">
+          <thead>
+            <tr>
+              <th>دامنه</th>
+              <th>حذف</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </section>
+    </div>
 
-    <section class="card">
-      <h2>مسیرهای مستثنا شده</h2>
-      <p>آدرس‌هایی که فونت و RTL روی آن‌ها هرگز اعمال نمی‌شود (اولویت بالاتر از همه تنظیمات دیگر).</p>
-      <div class="input-row">
-        <input type="text" id="excludedPathInput" placeholder="google.com/maps" />
-        <button id="excludedPathAddBtn">افزودن</button>
-      </div>
-      <table id="excludedPathsTable">
-        <thead>
-          <tr>
-            <th>آدرس</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-    </section>
+    <!-- تب ۳: تبدیل تاریخ -->
+    <div class="tab-panel" id="tab-date" role="tabpanel" hidden>
+      <section class="card">
+        <h2>فرمت و ارقام تاریخ شمسی</h2>
+        <p>نحوه نمایش تاریخ‌های میلادی تبدیل‌شده به شمسی در صفحات وب را مشخص کنید.</p>
+        <div class="field-group">
+          <label for="dateFormatSelect" class="field-label">فرمت نمایش</label>
+          <select id="dateFormatSelect">
+            <option value="YYYY/MM/DD">۱۴۰۵/۰۸/۲۰ (YYYY/MM/DD)</option>
+            <option value="YYYY-MM-DD">۱۴۰۵-۰۸-۲۰ (YYYY-MM-DD)</option>
+            <option value="named">۲۰ آبان ۱۴۰۵ (حروفی)</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <span class="field-label">نوع ارقام</span>
+          <div class="radio-group">
+            <label><input type="radio" name="dateDigits" value="fa" /> فارسی (۱۴۰۵)</label>
+            <label><input type="radio" name="dateDigits" value="en" /> انگلیسی (1405)</label>
+          </div>
+        </div>
+      </section>
 
-    <section class="card">
-      <h2>بازنشانی تنظیمات</h2>
-      <p>تمام تنظیمات (فونت انتخابی، دامنه اعمال، سایت‌های سفارشی فونت و RTL، مسیرهای مستثنا) به حالت پیش‌فرض
-        برمی‌گردد. تم به «تاریک» بازمی‌گردد.</p>
-      <button id="resetBtn" class="danger">بازنشانی به حالت پیش‌فرض</button>
-    </section>
+      <section class="card">
+        <h2>سایت‌های سفارشی (تبدیل تاریخ)</h2>
+        <p>لیست دامنه‌هایی که در حالت «فقط سایت‌های سفارشی» تاریخ‌های میلادی آن‌ها به شمسی تبدیل می‌شود.</p>
+        <div class="input-row">
+          <input type="text" id="dateSiteInput" placeholder="مثلاً: github.com" />
+          <button id="dateAddBtn">افزودن</button>
+        </div>
+        <table id="dateSitesTable">
+          <thead>
+            <tr>
+              <th>دامنه</th>
+              <th>حذف</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </section>
+    </div>
+
+    <!-- تب ۴: استثناها -->
+    <div class="tab-panel" id="tab-excluded" role="tabpanel" hidden>
+      <section class="card">
+        <h2>مسیرهای مستثنا شده</h2>
+        <p>آدرس‌هایی که فونت، RTL و تبدیل تاریخ روی آن‌ها هرگز اعمال نمی‌شود (اولویت بالاتر از همه تنظیمات دیگر).</p>
+        <div class="input-row">
+          <input type="text" id="excludedPathInput" placeholder="google.com/maps" />
+          <button id="excludedPathAddBtn">افزودن</button>
+        </div>
+        <table id="excludedPathsTable">
+          <thead>
+            <tr>
+              <th>آدرس</th>
+              <th>حذف</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </section>
+    </div>
+
+    <!-- تب ۵: عمومی و ظاهر -->
+    <div class="tab-panel" id="tab-general" role="tabpanel" hidden>
+      <section class="card">
+        <h2>ظاهر افزونه</h2>
+        <p>قالب نمایش پنجره افزونه (پاپ‌آپ و همین صفحه تنظیمات) را مشخص می‌کند. پیش‌فرض: تاریک.</p>
+        <div class="radio-group">
+          <label><input type="radio" name="theme" value="dark" /> تاریک</label>
+          <label><input type="radio" name="theme" value="light" /> روشن</label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>بازنشانی تنظیمات</h2>
+        <p>تمام تنظیمات (فونت انتخابی، دامنه اعمال، سایت‌های سفارشی فونت، RTL و تاریخ، مسیرهای مستثنا) به حالت پیش‌فرض
+          برمی‌گردد. تم به «تاریک» بازمی‌گردد.</p>
+        <button id="resetBtn" class="danger">بازنشانی به حالت پیش‌فرض</button>
+      </section>
+    </div>
+
+    <!-- تب ۶: درباره من -->
+    <div class="tab-panel" id="tab-about" role="tabpanel" hidden>
+      <section class="card about-card">
+        <div class="about-header">
+          <div class="about-avatar">MH</div>
+          <div>
+            <h2>محمد حسین کرمی</h2>
+            <p class="about-role">توسعه‌دهنده نرم‌افزار</p>
+          </div>
+        </div>
+        <p>
+          این افزونه توسط <strong>محمد حسین کرمی</strong> ساخته شده است. هدف از ساخت آن، تجربه‌ی بهتر مطالعه و مرور
+          وب‌سایت‌ها با فونت‌های دلخواه فارسی، جهت‌دهی راست‌به‌چپ و تبدیل خودکار تاریخ میلادی به شمسی است.
+        </p>
+        <p>برای مشاهده سایر پروژه‌ها و مقالات فنی از وب‌سایت شخصی من دیدن کنید:</p>
+        <a class="site-link" href="https://mhkarami97.ir" target="_blank" rel="noopener noreferrer">
+          mhkarami97.ir
+        </a>
+      </section>
+    </div>
 
     <footer>
       <a href="../about/about.html">درباره افزونه</a>

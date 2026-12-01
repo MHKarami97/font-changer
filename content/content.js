@@ -245,6 +245,143 @@ class DirectionApplier {
   }
 }
 
+/**
+ * DateConverterApplier
+ * ------------------------------------------------------------------
+ * تبدیل خودکار تاریخ‌های میلادی به شمسی در گره‌های متنی DOM (به‌همراه Shadow DOM)
+ * و بازگرداندن متن اصلی در صورت غیرفعال‌سازی.
+ */
+class DateConverterApplier {
+  static #SKIP_SELECTOR =
+    "script, style, noscript, textarea, input, select, code, pre, svg, [contenteditable='true']";
+
+  #originals = new Map();
+  #observers = [];
+  #debounceTimer = null;
+  #lastOptions = { format: "YYYY/MM/DD", digits: "fa" };
+  #isApplying = false;
+
+  /**
+   * @param {{format?: string, digits?: string}} [options]
+   */
+  apply(options = {}) {
+    this.#lastOptions = {
+      format: options.format || "YYYY/MM/DD",
+      digits: options.digits || "fa",
+    };
+
+    if (!document.body) return;
+
+    this.#scanRoot(document.body);
+    ShadowDomWalker.collectShadowRoots(document.body).forEach((shadowRoot) => {
+      this.#scanRoot(shadowRoot);
+    });
+
+    this.#observe();
+  }
+
+  remove() {
+    this.#disconnect();
+    this.#isApplying = true;
+    try {
+      this.#originals.forEach((originalText, textNode) => {
+        if (textNode.isConnected) {
+          textNode.nodeValue = originalText;
+        }
+      });
+      this.#originals.clear();
+    } finally {
+      this.#isApplying = false;
+    }
+  }
+
+  #scanRoot(root) {
+    if (!root) return;
+    this.#isApplying = true;
+    try {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        this.#processTextNode(node);
+      }
+    } finally {
+      this.#isApplying = false;
+    }
+  }
+
+  #processTextNode(textNode) {
+    const parent = textNode.parentElement;
+    if (!parent || parent.closest(DateConverterApplier.#SKIP_SELECTOR)) {
+      return;
+    }
+
+    const sourceText = this.#originals.has(textNode)
+      ? this.#originals.get(textNode)
+      : textNode.nodeValue;
+
+    if (!sourceText || !/\d/.test(sourceText)) {
+      return;
+    }
+
+    const converted = JalaliDateConverter.convertText(
+      sourceText,
+      this.#lastOptions,
+    );
+
+    if (converted !== sourceText) {
+      if (!this.#originals.has(textNode)) {
+        this.#originals.set(textNode, sourceText);
+      }
+      if (textNode.nodeValue !== converted) {
+        textNode.nodeValue = converted;
+      }
+    } else if (this.#originals.has(textNode)) {
+      if (textNode.nodeValue !== sourceText) {
+        textNode.nodeValue = sourceText;
+      }
+      this.#originals.delete(textNode);
+    }
+  }
+
+  #observe() {
+    this.#disconnect();
+    const target = document.documentElement || document.body;
+    if (!target) return;
+
+    const attach = (root) => {
+      const observer = new MutationObserver(() => {
+        if (this.#isApplying) return;
+        this.#scheduleRescan();
+      });
+      observer.observe(root, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+      this.#observers.push(observer);
+    };
+
+    attach(target);
+    ShadowDomWalker.collectShadowRoots(target).forEach(attach);
+  }
+
+  #disconnect() {
+    this.#observers.forEach((observer) => observer.disconnect());
+    this.#observers = [];
+    if (this.#debounceTimer) {
+      clearTimeout(this.#debounceTimer);
+      this.#debounceTimer = null;
+    }
+  }
+
+  #scheduleRescan() {
+    if (this.#debounceTimer) clearTimeout(this.#debounceTimer);
+    this.#debounceTimer = setTimeout(() => {
+      this.apply(this.#lastOptions);
+    }, 250);
+  }
+}
+
 class FontChangerController {
   #settingsRepository;
   #fontLoader;
@@ -333,6 +470,48 @@ class DirectionController {
   }
 }
 
+class DateConverterController {
+  #settingsRepository;
+  #dateApplier;
+
+  constructor(settingsRepository, dateApplier) {
+    this.#settingsRepository = settingsRepository;
+    this.#dateApplier = dateApplier;
+  }
+
+  /**
+   * @param {boolean} isExcluded آیا آدرس جاری در excludedPaths است (بالاترین اولویت)
+   */
+  async run(isExcluded) {
+    const settings = await this.#settingsRepository.getSettings();
+    const hostname = window.location.hostname;
+
+    const perSiteOverride = settings.datePerSiteOverrides[hostname];
+    const strategy = ScopeStrategyFactory.create(
+      settings.dateScope,
+      "dateCustomSites",
+    );
+
+    let shouldApply;
+    if (isExcluded) {
+      shouldApply = false;
+    } else if (typeof perSiteOverride === "boolean") {
+      shouldApply = perSiteOverride;
+    } else {
+      shouldApply = strategy.isApplicable(hostname, document, settings);
+    }
+
+    if (shouldApply) {
+      this.#dateApplier.apply({
+        format: settings.dateFormat,
+        digits: settings.dateDigits,
+      });
+    } else {
+      this.#dateApplier.remove();
+    }
+  }
+}
+
 (function bootstrap() {
   const settingsRepository = new SettingsRepository();
 
@@ -346,6 +525,11 @@ class DirectionController {
   const directionController = new DirectionController(
     settingsRepository,
     new DirectionApplier(),
+  );
+
+  const dateController = new DateConverterController(
+    settingsRepository,
+    new DateConverterApplier(),
   );
 
   /**
@@ -368,20 +552,38 @@ class DirectionController {
     const isExcluded = await computeIsExcluded();
     await fontController.run(isExcluded);
     await directionController.run(isExcluded);
+    await dateController.run(isExcluded);
   };
 
   const start = () => {
     runAll();
+
+    settingsRepository.onChange(() => {
+      runAll();
+    });
 
     chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       if (message?.type === "TOGGLE_CURRENT_SITE") {
         const { feature, isEnabled } = message.payload;
         const hostname = window.location.hostname;
 
-        const overrideUpdate =
-          feature === "rtl"
-            ? settingsRepository.setRtlPerSiteOverride(hostname, isEnabled)
-            : settingsRepository.setPerSiteOverride(hostname, isEnabled);
+        let overrideUpdate;
+        if (feature === "rtl") {
+          overrideUpdate = settingsRepository.setRtlPerSiteOverride(
+            hostname,
+            isEnabled,
+          );
+        } else if (feature === "date") {
+          overrideUpdate = settingsRepository.setDatePerSiteOverride(
+            hostname,
+            isEnabled,
+          );
+        } else {
+          overrideUpdate = settingsRepository.setPerSiteOverride(
+            hostname,
+            isEnabled,
+          );
+        }
 
         overrideUpdate.then(runAll).then(() => sendResponse({ ok: true }));
         return true; // async response
