@@ -250,12 +250,19 @@ class DirectionApplier {
  * ------------------------------------------------------------------
  * تبدیل خودکار تاریخ‌های میلادی به شمسی در گره‌های متنی DOM (به‌همراه Shadow DOM)
  * و بازگرداندن متن اصلی در صورت غیرفعال‌سازی.
+ *
+ * فونت تاریخ‌های تبدیل‌شده: Tahoma (بدون بارگذاری فونت؛ در صورت نبود، فونت
+ * پیش‌فرض خانواده‌ی sans-serif). چون Text Node استایل ندارد، فونت به‌صورت
+ * inline !important روی المان والد اعمال می‌شود و با remove() به مقدار قبلی برمی‌گردد.
  */
 class DateConverterApplier {
   static #SKIP_SELECTOR =
     "script, style, noscript, textarea, input, select, code, pre, svg, [contenteditable='true']";
 
+  static #FONT_STACK = "Vazirmatn, Tahoma, sans-serif";
+
   #originals = new Map();
+  #styledElements = new Map();
   #observers = [];
   #debounceTimer = null;
   #lastOptions = { format: "YYYY/MM/DD", digits: "fa" };
@@ -265,6 +272,8 @@ class DateConverterApplier {
    * @param {{format?: string, digits?: string}} [options]
    */
   apply(options = {}) {
+    this.#pruneDisconnected();
+
     this.#lastOptions = {
       format: options.format || "YYYY/MM/DD",
       digits: options.digits || "fa",
@@ -290,6 +299,11 @@ class DateConverterApplier {
         }
       });
       this.#originals.clear();
+
+      this.#styledElements.forEach((saved, element) => {
+        this.#restoreFont(element, saved);
+      });
+      this.#styledElements.clear();
     } finally {
       this.#isApplying = false;
     }
@@ -310,7 +324,9 @@ class DateConverterApplier {
   }
 
   #processTextNode(textNode) {
-    const parent = textNode.parentElement;
+    // متنِ مستقیم داخل Shadow Root (مثل <relative-time>) parentElement ندارد؛ از host استفاده می‌کنیم.
+    const parent =
+      textNode.parentElement ?? textNode.getRootNode()?.host ?? null;
     if (!parent || parent.closest(DateConverterApplier.#SKIP_SELECTOR)) {
       return;
     }
@@ -335,12 +351,51 @@ class DateConverterApplier {
       if (textNode.nodeValue !== converted) {
         textNode.nodeValue = converted;
       }
+      this.#applyFont(parent);
     } else if (this.#originals.has(textNode)) {
       if (textNode.nodeValue !== sourceText) {
         textNode.nodeValue = sourceText;
       }
       this.#originals.delete(textNode);
     }
+  }
+
+  #applyFont(element) {
+    if (!element.style) return;
+
+    if (!this.#styledElements.has(element)) {
+      this.#styledElements.set(element, {
+        value: element.style.getPropertyValue("font-family"),
+        priority: element.style.getPropertyPriority("font-family"),
+      });
+    }
+    element.style.setProperty(
+      "font-family",
+      DateConverterApplier.#FONT_STACK,
+      "important",
+    );
+  }
+
+  #restoreFont(element, { value, priority }) {
+    if (!element.style) return;
+
+    if (value) {
+      element.style.setProperty("font-family", value, priority);
+    } else {
+      element.style.removeProperty("font-family");
+    }
+  }
+
+  /**
+   * حذف ارجاع به نودهایی که از DOM خارج شده‌اند (جلوگیری از نشت حافظه در سایت‌های SPA).
+   */
+  #pruneDisconnected() {
+    this.#originals.forEach((_, node) => {
+      if (!node.isConnected) this.#originals.delete(node);
+    });
+    this.#styledElements.forEach((_, element) => {
+      if (!element.isConnected) this.#styledElements.delete(element);
+    });
   }
 
   #observe() {
