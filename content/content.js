@@ -335,7 +335,7 @@ class DateConverterApplier {
       ? this.#originals.get(textNode)
       : textNode.nodeValue;
 
-    if (!sourceText || !/\d/.test(sourceText)) {
+    if (!JalaliDateConverter.mightContainDate(sourceText)) {
       return;
     }
 
