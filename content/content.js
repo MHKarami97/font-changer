@@ -5,7 +5,9 @@
  *   - GoogleFontLoader      : بارگذاری فونت از Google Fonts
  *   - ShadowDomWalker       : پیمایش بازگشتی Light DOM + Shadow DOM
  *   - IconFontDetector      : تشخیص و محافظت از فونت آیکون‌ها (حتی داخل Shadow DOM)
- *   - FontApplier           : اعمال فونت روی <html> با CSS Injection
+ *   - PageContext           : تشخیص hostname «مؤثر» (در iframe، hostname صفحه‌ی اصلی)
+ *   - ShadowRootWatcher     : کشف Shadow Rootهای تازه‌ساخته‌شده (observer با throttle)
+ *   - FontApplier           : اعمال فونت روی سند و تمام Shadow Rootهای باز (CSS Injection + Constructable Stylesheet)
  *   - DirectionApplier      : اجباری‌کردن جهت صفحه به RTL (ویژگی مستقل)
  *   - UrlPatternMatcher     : تشخیص مسیرهای مستثنا (مثل google.com/maps) - lib/url-pattern-matcher.js
  *   - FontChangerController / DirectionController : Orchestrator هرکدام (Facade)
@@ -16,6 +18,12 @@
  * الگوهای excludedPaths مطابقت داشته باشد، هم تغییر فونت و هم اجبار RTL غیرفعال می‌شوند،
  * حتی اگر کاربر برای همان سایت یک override دستی «فعال» ثبت کرده باشد.
  */
+
+/**
+ * اگر true شود، تصمیم کنترلر فونت (فریم اصلی یا iframe، hostname مؤثر، scope، override و ...)
+ * در Console همان فریم با پیشوند [font-changer] چاپ می‌شود؛ برای عیب‌یابی سایت‌هایی که فونت روی‌شان اعمال نمی‌شود.
+ */
+const FONT_CHANGER_DEBUG = false;
 
 class GoogleFontLoader {
   static #LINK_ID = "__font-changer-google-font-link__";
@@ -69,6 +77,103 @@ class ShadowDomWalker {
       if (el.shadowRoot) roots.push(el.shadowRoot);
     });
     return roots;
+  }
+}
+
+/**
+ * PageContext
+ * ------------------------------------------------------------------
+ * وقتی Content Script داخل یک iframe اجرا می‌شود (مثل پنل Tasks در Google Calendar)،
+ * window.location.hostname مربوط به خود iframe است (مثلاً tasks.google.com) و تنظیمات
+ * «این سایت» که بر اساس hostname صفحه‌ی اصلی ذخیره شده‌اند به آن نمی‌رسند.
+ * این کلاس در iframe، hostname صفحه‌ی اصلی (آخرین عضو location.ancestorOrigins) را برمی‌گرداند.
+ */
+class PageContext {
+  static get isTopFrame() {
+    return window === window.top;
+  }
+
+  static get hostname() {
+    if (PageContext.isTopFrame) return window.location.hostname;
+
+    const ancestors = window.location.ancestorOrigins;
+    if (ancestors && ancestors.length > 0) {
+      try {
+        return new URL(ancestors[ancestors.length - 1]).hostname;
+      } catch {
+        // رشته‌ی origin نامعتبر (مثل "null")؛ به hostname خود فریم برمی‌گردیم
+      }
+    }
+    return window.location.hostname;
+  }
+}
+
+/**
+ * ShadowRootWatcher
+ * ------------------------------------------------------------------
+ * مسئولیت واحد: خبردادن به callback وقتی عناصر تازه به سند یا به هر Shadow Root باز
+ * اضافه می‌شوند (احتمال وجود Shadow Root جدید). برای سایت‌های پرتغییر، callback حداکثر
+ * یک بار در هر بازه‌ی throttle اجرا می‌شود (نه debounce، تا با تغییرات پیوسته گرسنه نماند).
+ */
+class ShadowRootWatcher {
+  #callback;
+  #throttleMs;
+  #observers = [];
+  #observedRoots = new WeakSet();
+  #timer = null;
+
+  /**
+   * @param {() => void} callback
+   * @param {number} [throttleMs]
+   */
+  constructor(callback, throttleMs = 300) {
+    this.#callback = callback;
+    this.#throttleMs = throttleMs;
+  }
+
+  start() {
+    this.stop();
+    this.#observeAll();
+  }
+
+  stop() {
+    this.#observers.forEach((observer) => observer.disconnect());
+    this.#observers = [];
+    this.#observedRoots = new WeakSet();
+    if (this.#timer) {
+      clearTimeout(this.#timer);
+      this.#timer = null;
+    }
+  }
+
+  #observeAll() {
+    const documentElement = document.documentElement;
+    if (!documentElement) return;
+
+    const attach = (root) => {
+      if (this.#observedRoots.has(root)) return;
+      this.#observedRoots.add(root);
+
+      const observer = new MutationObserver((records) => {
+        if (records.some((record) => record.addedNodes.length > 0)) {
+          this.#schedule();
+        }
+      });
+      observer.observe(root, { childList: true, subtree: true });
+      this.#observers.push(observer);
+    };
+
+    attach(documentElement);
+    ShadowDomWalker.collectShadowRoots(documentElement).forEach(attach);
+  }
+
+  #schedule() {
+    if (this.#timer) return;
+    this.#timer = setTimeout(() => {
+      this.#timer = null;
+      this.#callback();
+      this.#observeAll();
+    }, this.#throttleMs);
   }
 }
 
@@ -168,26 +273,132 @@ class IconFontDetector {
   }
 }
 
+/**
+ * FontApplier
+ * ------------------------------------------------------------------
+ * اعمال فونت روی کل صفحه. سه لایه، چون هر کدام یک خلأ را می‌پوشاند:
+ *   1) <style> در سند اصلی (مثل قبل).
+ *   2) Constructable Stylesheet روی سند: اگر CSP سایت <style> درون‌خطی را بلوکه کند هم کار می‌کند.
+ *   3) همان Stylesheet روی تمام Shadow Rootهای باز: قانون‌های سند به داخل Shadow DOM نمی‌رسند
+ *      (فقط ویژگی‌های ارث‌بری‌شده می‌رسند و کامپوننتی که font-family خودش را دارد نادیده گرفته می‌شود).
+ *      Shadow Rootهای بسته (mode: "closed") برای Content Script قابل‌دسترسی نیستند.
+ */
 class FontApplier {
   static #STYLE_ID = "__font-changer-style__";
 
+  // کلاس‌های رایج کتابخانه‌های آیکون: این عناصر از قانون فونت مستثنا می‌شوند، چون با
+  // افزایش ویژگی (specificity) قانون پایین، آیکون‌های لیگاتوری (مثل "delete") به متن تبدیل می‌شدند.
+  static #ICON_CLASS_FRAGMENTS = [
+    "material-icons",
+    "material-symbols",
+    "google-symbols",
+    "google-material-icons",
+    "glyphicon",
+    "ionicon",
+    "octicon",
+    "bootstrap-icons",
+    "remixicon",
+    "iconfont",
+    "fa-",
+  ];
+  static #ICON_CLASS_NAMES = ["fa", "fas", "far", "fab", "fal", "fad"];
+
+  /**
+   * سلکتور «همه‌ی عناصر» با ویژگی بالا (دو ID فرضی → (2,0,0) + استثناها).
+   * قبلاً "html, body, *" ویژگی صفر داشت؛ در رقابت دو قانون !important، ویژگی تعیین‌کننده است،
+   * پس هر قاعده‌ی کلاس‌محور !important سایت (مثل font-family در کلاس‌های Google) قانون ما را رد می‌کرد.
+   * قانون inline و !important (مثل قفل آیکون‌ها در IconFontDetector) همچنان از این قانون قوی‌تر است.
+   */
+  static #SELECTOR = (() => {
+    const specificityBoost = ":not(#__fc-boost):not(#__fc-boost)";
+    const fragments = FontApplier.#ICON_CLASS_FRAGMENTS.map(
+      (fragment) => `:not([class*="${fragment}"])`,
+    ).join("");
+    const names = FontApplier.#ICON_CLASS_NAMES.map(
+      (name) => `:not(.${name})`,
+    ).join("");
+    return `${specificityBoost}${fragments}${names}`;
+  })();
+
+  static #SUPPORTS_ADOPTED_SHEETS =
+    typeof CSSStyleSheet !== "undefined" &&
+    "replaceSync" in CSSStyleSheet.prototype &&
+    "adoptedStyleSheets" in Document.prototype;
+
+  #sheet = null;
+  #watcher = new ShadowRootWatcher(() => this.#adoptIntoAllRoots());
+
   apply(fontFamily) {
+    // حذف کاراکترهایی که می‌توانند رشته‌ی CSS را بشکنند (تزریق CSS از نام فونت)
+    const safeFamily = String(fontFamily).replace(/["\\\r\n]/g, "");
+    const css = `
+      ${FontApplier.#SELECTOR} {
+        font-family: "${safeFamily}", "Vazirmatn", "Tahoma", sans-serif !important;
+      }
+    `;
+
+    this.#applyStyleTag(css);
+
+    if (FontApplier.#SUPPORTS_ADOPTED_SHEETS) {
+      if (!this.#sheet) this.#sheet = new CSSStyleSheet();
+      this.#sheet.replaceSync(css);
+      this.#adoptIntoAllRoots();
+      this.#watcher.start();
+    }
+  }
+
+  remove() {
+    this.#watcher.stop();
+
+    const styleTag = document.getElementById(FontApplier.#STYLE_ID);
+    if (styleTag) styleTag.remove();
+
+    if (this.#sheet) {
+      this.#forEachRoot((root) => {
+        try {
+          root.adoptedStyleSheets = root.adoptedStyleSheets.filter(
+            (sheet) => sheet !== this.#sheet,
+          );
+        } catch {
+          // root ممکن است در این فاصله از DOM جدا شده باشد
+        }
+      });
+      this.#sheet = null;
+    }
+  }
+
+  #applyStyleTag(css) {
     let styleTag = document.getElementById(FontApplier.#STYLE_ID);
     if (!styleTag) {
       styleTag = document.createElement("style");
       styleTag.id = FontApplier.#STYLE_ID;
       (document.head || document.documentElement).appendChild(styleTag);
     }
-    styleTag.textContent = `
-      html, body, * {
-        font-family: "${fontFamily}", "Vazirmatn", "Tahoma", sans-serif !important;
-      }
-    `;
+    styleTag.textContent = css;
   }
 
-  remove() {
-    const styleTag = document.getElementById(FontApplier.#STYLE_ID);
-    if (styleTag) styleTag.remove();
+  #forEachRoot(action) {
+    action(document);
+    if (document.documentElement) {
+      ShadowDomWalker.collectShadowRoots(document.documentElement).forEach(
+        action,
+      );
+    }
+  }
+
+  #adoptIntoAllRoots() {
+    if (!this.#sheet) return;
+
+    this.#forEachRoot((root) => {
+      try {
+        const sheets = root.adoptedStyleSheets;
+        if (!sheets.includes(this.#sheet)) {
+          root.adoptedStyleSheets = [...sheets, this.#sheet];
+        }
+      } catch {
+        // برخی روت‌ها ممکن است اجازه‌ی adopt ندهند؛ بقیه ادامه پیدا می‌کنند
+      }
+    });
   }
 }
 
@@ -455,7 +666,7 @@ class FontChangerController {
    */
   async run(isExcluded) {
     const settings = await this.#settingsRepository.getSettings();
-    const hostname = window.location.hostname;
+    const hostname = PageContext.hostname;
 
     const perSiteOverride = settings.perSiteOverrides[hostname];
     const strategy = ScopeStrategyFactory.create(settings.scope, "customSites");
@@ -469,6 +680,21 @@ class FontChangerController {
       shouldApply =
         settings.isGloballyEnabled &&
         strategy.isApplicable(hostname, document, settings);
+    }
+
+    if (FONT_CHANGER_DEBUG) {
+      console.debug("[font-changer]", {
+        frame: PageContext.isTopFrame ? "top" : "iframe",
+        ownHostname: window.location.hostname,
+        effectiveHostname: hostname,
+        path: window.location.pathname,
+        isExcluded,
+        perSiteOverride,
+        isGloballyEnabled: settings.isGloballyEnabled,
+        scope: settings.scope,
+        scopeApplicable: strategy.isApplicable(hostname, document, settings),
+        shouldApply,
+      });
     }
 
     if (shouldApply) {
@@ -500,7 +726,7 @@ class DirectionController {
    */
   async run(isExcluded) {
     const settings = await this.#settingsRepository.getSettings();
-    const hostname = window.location.hostname;
+    const hostname = PageContext.hostname;
 
     const perSiteOverride = settings.rtlPerSiteOverrides[hostname];
     const strategy = ScopeStrategyFactory.create(
@@ -539,7 +765,7 @@ class DateConverterController {
    */
   async run(isExcluded) {
     const settings = await this.#settingsRepository.getSettings();
-    const hostname = window.location.hostname;
+    const hostname = PageContext.hostname;
 
     const perSiteOverride = settings.datePerSiteOverrides[hostname];
     const strategy = ScopeStrategyFactory.create(
@@ -594,7 +820,7 @@ class DateConverterController {
    */
   const computeIsExcluded = async () => {
     const settings = await settingsRepository.getSettings();
-    const hostname = window.location.hostname;
+    const hostname = PageContext.hostname;
     const pathname = window.location.pathname;
     return UrlPatternMatcher.isExcluded(
       hostname,
@@ -619,8 +845,12 @@ class DateConverterController {
 
     chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       if (message?.type === "TOGGLE_CURRENT_SITE") {
+        // popup پیام را به تمام فریم‌ها می‌فرستد؛ فقط فریم اصلی پاسخ می‌دهد و
+        // تغییر تنظیمات از طریق onChange به بقیه‌ی فریم‌ها می‌رسد.
+        if (!PageContext.isTopFrame) return false;
+
         const { feature, isEnabled } = message.payload;
-        const hostname = window.location.hostname;
+        const hostname = PageContext.hostname;
 
         let overrideUpdate;
         if (feature === "rtl") {
